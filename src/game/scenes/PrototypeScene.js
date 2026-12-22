@@ -1,0 +1,17 @@
+import Phaser from "phaser";
+export default class PrototypeScene extends Phaser.Scene {
+    constructor() { super("PrototypeScene"); this.levelWidth = 1800; this.moveSpeed = 260; this.jumpSpeed = 570; }
+    create() {
+        this.physics.world.setBounds(0, 0, this.levelWidth, 540); this.cameras.main.setBounds(0, 0, this.levelWidth, 540); this.drawBackground(); this.platforms = this.physics.add.staticGroup();
+        this.addPlatform(0, 500, 420, 40); this.addPlatform(500, 430, 190, 28); this.addPlatform(760, 360, 190, 28); this.addPlatform(1030, 420, 190, 28); this.addPlatform(1300, 345, 180, 28); this.addPlatform(1530, 500, 270, 40);
+        this.player = this.add.rectangle(90, 420, 26, 48, 0xffffff, 0); this.physics.add.existing(this.player); this.player.body.setCollideWorldBounds(true); this.player.body.setMaxVelocity(420, 900); this.physics.add.collider(this.player, this.platforms); this.playerArt = this.add.graphics();
+        this.finish = this.add.rectangle(1690, 445, 34, 55, 0xf6b84a); this.physics.add.existing(this.finish, true); this.physics.add.overlap(this.player, this.finish, this.completeLevel, null, this);
+        this.cursors = this.input.keyboard.createCursorKeys(); this.keys = this.input.keyboard.addKeys({ leftA: Phaser.Input.Keyboard.KeyCodes.A, rightD: Phaser.Input.Keyboard.KeyCodes.D, restart: Phaser.Input.Keyboard.KeyCodes.R }); this.cameras.main.startFollow(this.player, true, .08, .08); this.cameras.main.setDeadzone(260, 150);
+        this.add.text(22, 18, "THE STARTING LINE", { fontFamily: "Arial", fontSize: "15px", color: "#dce6f5", fontStyle: "bold" }).setScrollFactor(0).setDepth(10); this.add.text(22, 42, "Reach the gold marker  →", { fontFamily: "Arial", fontSize: "12px", color: "#9eafc7" }).setScrollFactor(0).setDepth(10); this.completed = false; this.game.events.emit("prototype-reset");
+    }
+    drawBackground() { const bg = this.add.graphics(); bg.fillStyle(0x1d3049, 1).fillRect(0, 0, this.levelWidth, 540); bg.fillStyle(0x263c58, .7); for (let x = 40; x < this.levelWidth; x += 180) { bg.fillCircle(x, 105 + (x % 3) * 13, 2); bg.fillCircle(x + 65, 185, 1.5); } bg.fillStyle(0x20334d, 1).fillRect(0, 480, this.levelWidth, 60); }
+    addPlatform(x, y, w, h) { const p = this.add.rectangle(x + w / 2, y + h / 2, w, h, 0x344b68); this.physics.add.existing(p, true); this.platforms.add(p); this.add.rectangle(x + w / 2, y, w, 5, 0xf6b84a).setDepth(1); }
+    update() { if (this.completed) return; const b = this.player.body, left = this.cursors.left.isDown || this.keys.leftA.isDown, right = this.cursors.right.isDown || this.keys.rightD.isDown; if (left) b.setVelocityX(-this.moveSpeed); else if (right) b.setVelocityX(this.moveSpeed); else b.setVelocityX(0); if (Phaser.Input.Keyboard.JustDown(this.cursors.space) && b.blocked.down) b.setVelocityY(-this.jumpSpeed); if (Phaser.Input.Keyboard.JustDown(this.keys.restart)) { this.scene.restart(); return; } this.drawStickman(); if (this.player.y > 650) this.scene.restart(); }
+    drawStickman() { const x = this.player.x, y = this.player.y, g = this.playerArt; g.clear(); g.lineStyle(5, 0xf4f6fb, 1); g.strokeCircle(x, y - 15, 9); g.lineBetween(x, y - 5, x, y + 17); g.lineBetween(x, y + 2, x - 12, y + 12); g.lineBetween(x, y + 2, x + 12, y + 12); g.lineBetween(x, y + 17, x - 10, y + 31); g.lineBetween(x, y + 17, x + 10, y + 31); g.fillStyle(0xf6b84a, 1); g.fillCircle(x, y - 15, 2); }
+    completeLevel() { if (this.completed) return; this.completed = true; this.player.body.setVelocity(0, 0); this.game.events.emit("prototype-complete"); }
+}
