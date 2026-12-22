@@ -14,6 +14,8 @@ export default function App() {
   const [stats, setStats] = useState({ totalTime: 0, attempts: 0, traps: 0 });
   const [soundOn, setSoundOn] = useState(true);
   const [volume, setVolume] = useState(1.0);
+  const [coachText, setCoachText] = useState("");
+  const [coachLoading, setCoachLoading] = useState(false);
   const statusRef = useRef("title");
   statusRef.current = status;
 
@@ -94,6 +96,45 @@ export default function App() {
 
   const triggerKey = (code, down) => {
     window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code, key: code }));
+  };
+
+  const askCoach = async (mode) => {
+    Sound.click();
+    setCoachLoading(true);
+    setCoachText("");
+    const lvl = LEVELS[stage - 1] || LEVELS[0];
+    const mechanics = [
+      lvl.crumbles?.length ? `${lvl.crumbles.length} crumbling platform(s)` : "",
+      lvl.moving?.length ? `${lvl.moving.length} moving platform(s)` : "",
+      lvl.timedHazards?.length ? `${lvl.timedHazards.length} timed hazard(s)` : "",
+      lvl.traps?.length ? `${lvl.traps.length} time-penalty trap(s)` : "",
+      lvl.gravityY ? `low gravity (${lvl.gravityY})` : "",
+      lvl.moveSpeed ? `high speed (${lvl.moveSpeed})` : "",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    try {
+      const res = await fetch("/api/coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode,
+          stage: lvl.id,
+          levelName: lvl.name,
+          subtitle: lvl.subtitle,
+          mechanics,
+          timeLeft,
+          stats,
+        }),
+      });
+      const data = await res.json();
+      setCoachText(data.reply || data.error || "Coach unavailable.");
+    } catch {
+      setCoachText("AI Coach requires the Vercel/local API server (/api/coach).");
+    } finally {
+      setCoachLoading(false);
+    }
   };
 
   const currentLevel = LEVELS[stage - 1] || LEVELS[0];
@@ -498,6 +539,47 @@ export default function App() {
             ))}
           </div>
         </article>
+      </section>
+
+      <section className="info-card" style={{ marginTop: "14px" }}>
+        <p className="card-title">AI DEADLINE &amp; PERFORMANCE COACH</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}>
+          <button
+            onClick={() => askCoach("hint")}
+            disabled={coachLoading}
+            style={{
+              padding: "8px 14px",
+              borderRadius: "8px",
+              border: "1px solid #38E8FF",
+              background: "rgba(26,140,255,0.2)",
+              color: "#38E8FF",
+              fontWeight: 700,
+              cursor: coachLoading ? "wait" : "pointer",
+            }}
+          >
+            {coachLoading ? "Thinking..." : "Ask for a Hint"}
+          </button>
+          <button
+            onClick={() => askCoach("analyze")}
+            disabled={coachLoading}
+            style={{
+              padding: "8px 14px",
+              borderRadius: "8px",
+              border: "1px solid #F5A623",
+              background: "rgba(245,166,35,0.18)",
+              color: "#F5A623",
+              fontWeight: 700,
+              cursor: coachLoading ? "wait" : "pointer",
+            }}
+          >
+            Analyze My Run
+          </button>
+        </div>
+        {coachText && (
+          <p className="copy" style={{ marginTop: "10px", color: "#dce6f5" }}>
+            {coachText}
+          </p>
+        )}
       </section>
 
       <footer>
